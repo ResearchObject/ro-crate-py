@@ -291,6 +291,34 @@ You can fetch an entity by its `@id` as follows:
 article = crate.dereference("paper.pdf")
 ```
 
+### Removing entities from crate metadata
+
+Pass one or more entity objects or IDs to `crate.delete()`.
+
+```python
+from rocrate.model.contextentity import ContextEntity
+from rocrate.rocrate import ROCrate
+
+crate = ROCrate()
+event = crate.add(ContextEntity(crate, "#example-event", properties={
+    "@type": "Event",
+    "name": "Example event",
+}))
+crate.delete(event)
+assert crate.dereference("#example-event") is None
+```
+
+Deleting a data entity also removes it from the root dataset's `hasPart`.
+Review references from other entities before deleting an entity they point to.
+Remove or update those references separately. The root data entity and metadata
+file descriptor are required and cannot be deleted.
+
+Call `crate.write()` with an output directory to save the updated metadata.
+Files already in the source or output directory remain on disk. When the crate
+has a directory source, `write()` can copy unlisted source files even to a new
+output directory. Check both the metadata and the written files when preparing
+an export that should omit a payload.
+
 ## Advanced features
 
 ### Detached crates
