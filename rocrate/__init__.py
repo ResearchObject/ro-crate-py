@@ -51,7 +51,8 @@ __author__ = ", ".join((
     'Raül Sirvent',
     'Stian Soiland-Reyes',
     'Laurent Thomas',
-    'Joshua Woodcock'
+    'Joshua Woodcock',
+    'Douglas Lowe'
 ))
 __copyright__ = """\
 Copyright 2019-2026 The University of Manchester, UK

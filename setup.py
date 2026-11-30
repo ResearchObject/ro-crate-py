@@ -79,7 +79,8 @@ setup(
         'Raül Sirvent',
         'Stian Soiland-Reyes',
         'Laurent Thomas',
-        'Joshua Woodcock'
+        'Joshua Woodcock',
+        'Douglas Lowe'
     )),
     python_requires='>=3.11',
     author_email='stain@apache.org',
