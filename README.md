@@ -128,6 +128,23 @@ Some applications and services support RO-Crates stored as archives. To save the
 crate.write_zip("exp_crate.zip")
 ```
 
+#### Using an existing directory as the crate root
+
+`add_dataset()` and its alias `add_directory()` use the destination path as the dataset's identifier. Reusing a destination replaces the previous entity. In a crate with the default root ID, `dest_path="."` resolves to `./` and replaces the root dataset in the written metadata. The original `crate.name` can still be visible before writing even though the exported root loses that value.
+
+To make an ordinary directory the root of a new crate, initialize from that directory and then set the root metadata:
+
+```python
+from rocrate.rocrate import ROCrate
+
+crate = ROCrate("exp", init=True)
+crate.name = "Experiment results"
+crate.description = "Files from the experiment"
+crate.write_zip("experiment-root.zip")
+```
+
+To include several source directories, give each dataset a distinct destination. To place files from those directories together at the crate root, add them individually with distinct crate-relative paths.
+
 #### Appending elements to property values
 
 What ro-crate-py entities actually store is their JSON representation:
