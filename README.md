@@ -4,7 +4,7 @@ ro-crate-py is a Python library to create and consume [Research Object Crates](h
 
 ## Installation
 
-ro-crate-py requires Python 3.9 or later. The easiest way to install is via [pip](https://docs.python.org/3/installing/):
+ro-crate-py requires Python 3.11 or later. The easiest way to install is via [pip](https://docs.python.org/3/installing/):
 
 ```
 pip install rocrate
@@ -127,6 +127,23 @@ Some applications and services support RO-Crates stored as archives. To save the
 ```python
 crate.write_zip("exp_crate.zip")
 ```
+
+#### Using an existing directory as the crate root
+
+`add_dataset()` and its alias `add_directory()` use the destination path as the dataset's identifier. Reusing a destination replaces the previous entity. In a crate with the default root ID, `dest_path="."` resolves to `./` and replaces the root dataset in the written metadata. The original `crate.name` can still be visible before writing even though the exported root loses that value.
+
+To make an ordinary directory the root of a new crate, initialize from that directory and then set the root metadata:
+
+```python
+from rocrate.rocrate import ROCrate
+
+crate = ROCrate("exp", init=True)
+crate.name = "Experiment results"
+crate.description = "Files from the experiment"
+crate.write_zip("experiment-root.zip")
+```
+
+To include several source directories, give each dataset a distinct destination. To place files from those directories together at the crate root, add them individually with distinct crate-relative paths.
 
 #### Appending elements to property values
 
@@ -290,6 +307,34 @@ You can fetch an entity by its `@id` as follows:
 ```python
 article = crate.dereference("paper.pdf")
 ```
+
+### Removing entities from crate metadata
+
+Pass one or more entity objects or IDs to `crate.delete()`.
+
+```python
+from rocrate.model.contextentity import ContextEntity
+from rocrate.rocrate import ROCrate
+
+crate = ROCrate()
+event = crate.add(ContextEntity(crate, "#example-event", properties={
+    "@type": "Event",
+    "name": "Example event",
+}))
+crate.delete(event)
+assert crate.dereference("#example-event") is None
+```
+
+Deleting a data entity also removes it from the root dataset's `hasPart`.
+Review references from other entities before deleting an entity they point to.
+Remove or update those references separately. The root data entity and metadata
+file descriptor are required and cannot be deleted.
+
+Call `crate.write()` with an output directory to save the updated metadata.
+Files already in the source or output directory remain on disk. When the crate
+has a directory source, `write()` can copy unlisted source files even to a new
+output directory. Check both the metadata and the written files when preparing
+an export that should omit a payload.
 
 ## Advanced features
 
