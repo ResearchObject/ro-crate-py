@@ -1285,16 +1285,17 @@ def test_read_remote_dir_skip_dir_part(tmpdir):
     assert (out_path / "misc" / "errorpages" / "500.html").is_file()
 
 
-def test_root_id_no_trailing_slash(tmpdir):
+@pytest.mark.parametrize("version", ["1.0", "1.1", "1.2", "1.3"])
+def test_root_id_no_trailing_slash(tmpdir, version):
     root_id = "https://example.org/records/123/versions/1"
     metadata = {
-        "@context": "https://w3id.org/ro/crate/1.2/context",
+        "@context": f"https://w3id.org/ro/crate/{version}/context",
         "@graph": [
             {
                 "@id": "ro-crate-metadata.json",
                 "@type": "CreativeWork",
                 "about": {"@id": root_id},
-                "conformsTo": {"@id": "https://w3id.org/ro/crate/1.2"}
+                "conformsTo": {"@id": f"https://w3id.org/ro/crate/{version}"}
             },
             {
                 "@id": root_id,
@@ -1303,8 +1304,16 @@ def test_root_id_no_trailing_slash(tmpdir):
         ]
     }
     crate = ROCrate(metadata)
+    if version in {"1.2", "1.3"}:
+        assert crate.root_dataset.id == root_id
+    else:
+        assert crate.root_dataset.id == root_id + "/"
     assert crate.metadata["about"] is crate.root_dataset
     out_path = tmpdir / "out-ro-crate-metadata.json"
     crate.write_detached(out_path)
     crate = ROCrate(out_path)
+    if version in {"1.2", "1.3"}:
+        assert crate.root_dataset.id == root_id
+    else:
+        assert crate.root_dataset.id == root_id + "/"
     assert crate.metadata["about"] is crate.root_dataset
