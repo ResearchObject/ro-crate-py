@@ -30,7 +30,7 @@ from ..utils import iso_now
 
 class RootDataset(Dataset):
 
-    def __init__(self, crate, source=None, dest_path=None, properties=None, version=None):
+    def __init__(self, crate, source=None, dest_path=None, properties=None):
         if source is None and dest_path is None:
             dest_path = "./"
         super().__init__(
@@ -39,8 +39,7 @@ class RootDataset(Dataset):
             dest_path=dest_path,
             fetch_remote=False,
             validate_url=False,
-            properties=properties,
-            version=version
+            properties=properties
         )
 
     def _empty(self):
@@ -51,10 +50,9 @@ class RootDataset(Dataset):
         }
         return val
 
-    def format_id(self, identifier, version):
-        if version in ['1.0', '1.0-DRAFT', '1.1', '1.1-DRAFT']:
+    def format_id(self, identifier):
+        if self.crate.version in {'1.0', '1.0-DRAFT', '1.1', '1.1-DRAFT'}:
             return identifier.rstrip("/") + "/"
         elif identifier == '.':
             return identifier + "/"
-
         return identifier
