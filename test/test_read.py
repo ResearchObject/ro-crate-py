@@ -1304,7 +1304,7 @@ def test_root_id_no_trailing_slash(tmpdir):
     }
     crate = ROCrate(metadata)
     assert crate.metadata["about"] is crate.root_dataset
-    out_path = tmpdir / "ro-crate-metadata.json"
+    out_path = tmpdir / "out-ro-crate-metadata.json"
     crate.write_detached(out_path)
     crate = ROCrate(out_path)
     assert crate.metadata["about"] is crate.root_dataset
