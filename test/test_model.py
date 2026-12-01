@@ -101,6 +101,31 @@ def test_dereferencing_equivalent_id(test_data_dir, name):
         assert deref_entity is entity
 
 
+@pytest.mark.skipif(sys.platform == "darwin", reason="CI sometimes fails on macOS")
+def test_dereferencing_perf():
+    """\
+    Test that dereferencing an entity happens in constant time.
+
+    See https://github.com/ResearchObject/ro-crate-py/issues/270 (this is a
+    regression test). The time required for 100 iterations should be ~0.01s if
+    entities are dereferenced in constant time, ~1s if they are dereferenced
+    in linear time.
+    """
+    n_actions = 250
+    crate = ROCrate()
+    instrument = crate.add(ContextEntity(crate, properties={
+        "@type": "SoftwareApplication"
+    }))
+    actions = []
+    for i in range(n_actions):
+        actions.append(crate.add_action(instrument, properties={
+            "actionStatus": {"@id": "http://schema.org/CompletedActionStatus"}
+        }))
+    assert timeit.Timer(
+        "for a in actions: a.get('actionStatus')", globals=locals()
+    ).timeit(100) < 0.1
+
+
 def test_data_entities(test_data_dir):
     crate = ROCrate()
     file_ = crate.add(File(crate, test_data_dir / 'sample_file.txt'))

@@ -143,6 +143,7 @@ class ROCrate():
         self.exclude = exclude
         self.load_subcrates = load_subcrates
         self.__entity_map = {}
+        self.__subcrate_map = {}  # speed up subcrate lookup for dereference
         # TODO: add this as @base in the context? At least when loading
         # from zip
         self.uuid = uuid.uuid4()
@@ -325,8 +326,7 @@ class ROCrate():
 
     @property
     def subcrate_entities(self):
-        return [e for e in self.__entity_map.values()
-                if isinstance(e, Subcrate)]
+        return [e for e in self.__subcrate_map.values()]
 
     @property
     def name(self):
@@ -584,6 +584,8 @@ class ROCrate():
                 if key not in self.__entity_map:
                     self.root_dataset.append_to("hasPart", e)
             self.__entity_map[key] = e
+            if isinstance(e, Subcrate):
+                self.__subcrate_map[key] = e
         return entities[0] if len(entities) == 1 else entities
 
     def delete(self, *entities):
