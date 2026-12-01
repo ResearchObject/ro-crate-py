@@ -49,3 +49,10 @@ class RootDataset(Dataset):
             "datePublished": iso_now(),
         }
         return val
+
+    def format_id(self, identifier):
+        if self.crate.version in {'1.0', '1.0-DRAFT', '1.1', '1.1-DRAFT'}:
+            return identifier.rstrip("/") + "/"
+        elif identifier == '.':
+            return identifier + "/"
+        return identifier

@@ -73,6 +73,7 @@ setup(
         'Bruno Kinoshita',
         'Julian Lenz',
         'Simone Leo',
+        'Douglas Lowe',
         'Pablo Orviz',
         'Luca Pireddu',
         'Laura Rodríguez-Navas',
