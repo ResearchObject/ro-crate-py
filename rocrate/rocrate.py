@@ -612,6 +612,7 @@ class ROCrate():
                 if not self.root_dataset["hasPart"]:
                     del self.root_dataset._jsonld["hasPart"]
             self.__entity_map.pop(e.canonical_id(), None)
+            self.__subcrate_map.pop(e.canonical_id(), None)
 
     def _copy_unlisted(self, top, base_path):
         for root, dirs, files in walk(top, exclude=self.exclude):

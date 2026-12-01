@@ -288,6 +288,15 @@ def test_delete(test_data_dir):
     assert file2 not in crate.data_entities
     assert "hasPart" not in crate.root_dataset
     crate.delete(file2)  # no-op
+    # subcrates
+    subcrate = crate.add(Subcrate(crate, test_data_dir / 'crate-1.0'))
+    assert subcrate in crate.subcrate_entities
+    assert subcrate in crate.data_entities
+    assert subcrate in crate.root_dataset["hasPart"]
+    crate.delete(subcrate)
+    assert subcrate not in crate.subcrate_entities
+    assert subcrate not in crate.data_entities
+    assert "hasPart" not in crate.root_dataset
     # contextual entities
     john = crate.add(Person(crate, '#john', {'name': 'John Doe'}))
     assert john in crate.contextual_entities
