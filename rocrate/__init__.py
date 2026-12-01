@@ -45,14 +45,14 @@ __author__ = ", ".join((
     'Bruno Kinoshita',
     'Julian Lenz',
     'Simone Leo',
+    'Douglas Lowe',
     'Pablo Orviz',
     'Luca Pireddu',
     'Laura Rodríguez-Navas',
     'Raül Sirvent',
     'Stian Soiland-Reyes',
     'Laurent Thomas',
-    'Joshua Woodcock',
-    'Douglas Lowe'
+    'Joshua Woodcock'
 ))
 __copyright__ = """\
 Copyright 2019-2026 The University of Manchester, UK

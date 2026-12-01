@@ -37,6 +37,9 @@ authors:
   - family-names: Leo
     given-names: Simone
     orcid: https://orcid.org/0000-0001-8271-5429
+  - family-names: Lowe
+    given-names: Douglas
+    orcid: https://orcid.org/0000-0002-1248-3594
   - family-names: Orviz
     given-names: Pablo
     orcid: https://orcid.org/0000-0002-2473-6405
@@ -58,9 +61,6 @@ authors:
   - family-names: Woodcock
     given-names: Joshua
     orcid: https://orcid.org/0000-0001-7693-1854
-  - family-names: Lowe
-    given-names: Douglas
-    orcid: https://orcid.org/0000-0002-1248-3594
 title: "ro-crate-py"
 version: 0.16.0
 doi: 10.5281/zenodo.3956493

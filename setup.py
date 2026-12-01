@@ -73,14 +73,14 @@ setup(
         'Bruno Kinoshita',
         'Julian Lenz',
         'Simone Leo',
+        'Douglas Lowe',
         'Pablo Orviz',
         'Luca Pireddu',
         'Laura Rodríguez-Navas',
         'Raül Sirvent',
         'Stian Soiland-Reyes',
         'Laurent Thomas',
-        'Joshua Woodcock',
-        'Douglas Lowe'
+        'Joshua Woodcock'
     )),
     python_requires='>=3.11',
     author_email='stain@apache.org',
