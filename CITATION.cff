@@ -62,6 +62,6 @@ authors:
     given-names: Joshua
     orcid: https://orcid.org/0000-0001-7693-1854
 title: "ro-crate-py"
-version: 0.16.0
+version: 0.17.0
 doi: 10.5281/zenodo.3956493
-date-released: 2026-10-06
+date-released: 2026-12-02
