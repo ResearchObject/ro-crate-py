@@ -144,6 +144,13 @@ class ROCrate():
         self.load_subcrates = load_subcrates
         self.__entity_map = {}
         self.__subcrate_map = {}  # speed up subcrate lookup for dereference
+        # Data entities explicitly removed from this instance. Their paths are
+        # not copied back from a directory source by write() / write_zip().
+        self.__deleted_paths = set()
+        # canonical id -> {(output dir, path relative to it)} for files written
+        # by this instance, so that delete(cleanup=True) only removes files
+        # that this crate actually wrote.
+        self.__written = {}
         # TODO: add this as @base in the context? At least when loading
         # from zip
         self.uuid = uuid.uuid4()
@@ -574,6 +581,9 @@ class ROCrate():
         """
         for e in entities:
             key = e.canonical_id()
+            rel_path = self._entity_relative_path(e)
+            if rel_path is not None:
+                self.__deleted_paths.discard(rel_path)
             if isinstance(e, RootDataset):
                 self.root_dataset = e
             elif isinstance(e, Metadata):
@@ -588,13 +598,84 @@ class ROCrate():
                 self.__subcrate_map[key] = e
         return entities[0] if len(entities) == 1 else entities
 
-    def delete(self, *entities):
+    @staticmethod
+    def _entity_relative_path(entity):
+        """\
+        Return the unquoted, crate-relative path for a file or directory.
+
+        Return None for entities whose @id is not a local relative path (for
+        instance URLs) or contains parent directory components.
+        """
+        if not isinstance(entity, FileOrDir):
+            return None
+        id_ = unquote(entity.id).rstrip("/")
+        if not id_ or is_url(id_):
+            return None
+        path = Path(id_)
+        if path.is_absolute() or ".." in path.parts:
+            return None
+        return path.as_posix()
+
+    def _is_deleted_path(self, rel_path):
+        rel_path = Path(rel_path).as_posix().strip("/")
+        if rel_path in self.__deleted_paths:
+            return True
+        return any(rel_path.startswith(_ + "/") for _ in self.__deleted_paths)
+
+    def _record_written_file(self, entity, base_path, out_path):
+        base = Path(os.path.abspath(base_path))
+        out = Path(os.path.abspath(out_path))
+        try:
+            rel_path = out.relative_to(base)
+            # do not record paths that escape the output directory via symlinks
+            resolved_base = base.resolve()
+            out.resolve().relative_to(resolved_base)
+        except (OSError, RuntimeError, ValueError):
+            return
+        self.__written.setdefault(entity.canonical_id(), set()).add(
+            (str(base), rel_path.as_posix(), str(resolved_base))
+        )
+
+    def _remove_written_files(self, canonical_id):
+        for base, rel_path, resolved_base in self.__written.get(canonical_id, ()):
+            base_path = Path(base)
+            path = base_path / rel_path
+            try:
+                # make sure the output directory has not been retargeted via
+                # a symlink since the file was written
+                if base_path.resolve() != Path(resolved_base):
+                    continue
+                if path.is_symlink():
+                    continue
+                resolved = path.resolve()
+                resolved.relative_to(Path(resolved_base))
+            except (OSError, RuntimeError, ValueError):
+                continue
+            try:
+                resolved.unlink()
+            except FileNotFoundError:
+                pass
+            except OSError as e:
+                warnings.warn(f"could not remove {resolved}: {e}")
+
+    def delete(self, *entities, cleanup=False):
         """\
         Delete one or more entities from this RO-Crate.
 
         Note that the crate could be left in an inconsistent state as a result
         of calling this method, since neither entities pointing to the deleted
         ones nor entities pointed to by the deleted ones are modified.
+
+        Data entities removed with this method are not copied back into new
+        outputs by the "unlisted files" logic of ``write`` and ``write_zip``,
+        even if the crate has a directory source.
+
+        :param cleanup: if True, also remove the files that this crate has
+            written to output directories for the deleted entities. Only
+            regular files inside output directories used by this crate
+            instance are removed; symlinks, paths outside those directories
+            and files this crate has not written are left alone. Defaults to
+            False.
         """
         for e in entities:
             if not isinstance(e, Entity):
@@ -611,6 +692,11 @@ class ROCrate():
                 self.root_dataset["hasPart"] = [_ for _ in self.root_dataset.get("hasPart", []) if _ != e]
                 if not self.root_dataset["hasPart"]:
                     del self.root_dataset._jsonld["hasPart"]
+                rel_path = self._entity_relative_path(e)
+                if rel_path is not None:
+                    self.__deleted_paths.add(rel_path)
+                if cleanup and isinstance(e, File):
+                    self._remove_written_files(e.canonical_id())
             self.__entity_map.pop(e.canonical_id(), None)
             self.__subcrate_map.pop(e.canonical_id(), None)
 
@@ -619,11 +705,16 @@ class ROCrate():
             root = Path(root)
             for name in dirs:
                 source = root / name
-                dest = base_path / source.relative_to(top)
+                rel = source.relative_to(top)
+                if self._is_deleted_path(rel):
+                    continue
+                dest = base_path / rel
                 dest.mkdir(parents=True, exist_ok=True)
             for name in files:
                 source = root / name
                 rel = source.relative_to(top)
+                if self._is_deleted_path(rel):
+                    continue
                 if str(rel) not in self:
                     dest = base_path / rel
                     if not dest.exists() or not dest.samefile(source):
@@ -635,7 +726,9 @@ class ROCrate():
         if self.source and not isinstance(self.source, dict) and Path(self.source).is_dir():
             self._copy_unlisted(self.source, base_path)
         for writable_entity in self.data_entities + self.default_entities:
-            writable_entity.write(base_path)
+            out_path = writable_entity.write(base_path)
+            if isinstance(writable_entity, File) and out_path is not None:
+                self._record_written_file(writable_entity, base_path, out_path)
 
     write_crate = write  # backwards compatibility
 
@@ -685,6 +778,8 @@ class ROCrate():
                             continue
 
                         rel = source.relative_to(self.source)
+                        if self._is_deleted_path(rel):
+                            continue
                         if str(rel) not in self and not str(rel) in listed_files:
                             with archive.open(str(rel), mode='w') as out_file, open(source, 'rb') as in_file:
                                 while chunk := in_file.read(chunk_size):

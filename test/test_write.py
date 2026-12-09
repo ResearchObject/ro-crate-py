@@ -888,3 +888,64 @@ def test_metadata_utf8_encoding(tmpdir, helpers):
     assert not escape_sequences_match, (
         f"Found Unicode escape sequences: {escape_sequences_match}: expected raw UTF-8 characters."
     )
+
+
+def test_delete_cleanup_removes_written_file(tmpdir):
+    crate = ROCrate()
+    src = tmpdir / "data.csv"
+    src.write_text("a,b\n1,2\n")
+    file_id = "data/data.csv"
+    crate.add_file(src, file_id)
+    out = tmpdir / "crate"
+    crate.write(out)
+    out_file = out / file_id
+    assert out_file.is_file()
+
+    # the default is metadata-only, for backwards compatibility
+    crate.delete(file_id)
+    assert out_file.is_file()
+    crate.write(out)
+    assert out_file.is_file()
+
+    # re-add the entity, then delete it with disk cleanup
+    crate.add_file(src, file_id)
+    crate.write(out)
+    crate.delete(file_id, cleanup=True)
+    assert file_id not in crate
+    assert not out_file.exists()
+
+    # writing again must not bring the deleted payload back
+    crate.write(out)
+    assert not out_file.exists()
+
+
+def test_delete_not_recopied_from_dir_source(tmpdir):
+    source = tmpdir / "crate1"
+    crate = ROCrate()
+    data = source / "data.csv"
+    data.parent.mkdir(parents=True)
+    data.write_text("a,b\n1,2\n")
+    (source / "keep.txt").write_text("unlisted, must be preserved\n")
+    crate.add_file(data)
+    crate.write(source)
+
+    # reload the crate from its directory
+    crate = ROCrate(source)
+    assert (source / "data.csv").is_file()
+    assert (source / "keep.txt").is_file()
+    crate.delete("data.csv")
+    assert "data.csv" not in crate
+
+    out = tmpdir / "crate2"
+    crate.write(out)
+    assert not (out / "data.csv").exists()
+    # unlisted files must still be copied
+    assert (out / "keep.txt").is_file()
+
+    # same for the ZIP exporter
+    zip_path = tmpdir / "crate2.zip"
+    crate.write_zip(zip_path)
+    with zipfile.ZipFile(zip_path) as zf:
+        names = zf.namelist()
+    assert "data.csv" not in names
+    assert "keep.txt" in names
