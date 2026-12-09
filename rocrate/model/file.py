@@ -58,19 +58,26 @@ class File(FileOrDir):
             # is this does not correspond to a writeable stream (i.e. it is a url but fetch_remote is False),
             # we still want to consume the stream to consume file headers, run the size calculation, etc.
             all(self.stream())
-            return
+            return None
 
         out_file_path.parent.mkdir(parents=True, exist_ok=True)
         with open(out_file_path, 'wb') as out_file:
             for _, chunk in self.stream():
                 out_file.write(chunk)
+        return out_file_path
 
     def _copy_file(self, path, out_file_path):
         out_file_path.parent.mkdir(parents=True, exist_ok=True)
+        copied = False
         if not out_file_path.exists() or not out_file_path.samefile(path):
             shutil.copy(path, out_file_path)
+            copied = True
         if self.record_size:
             self._jsonld['contentSize'] = str(out_file_path.stat().st_size)
+        # only report files actually written by this call: a file that is
+        # already at the destination (e.g. because the output directory is
+        # also the source directory) was not written by the crate
+        return out_file_path if copied else None
 
     def write(self, base_path):
         if self.fetch_remote and is_url(str(self.source)):
@@ -87,12 +94,13 @@ class File(FileOrDir):
             relative_dest_uri = self.id
         out_file_path = Path(base_path) / unquote(relative_dest_uri)
         if isinstance(self.source, (BytesIO, StringIO)) or is_url(str(self.source)):
-            self._write_from_stream(out_file_path)
+            return self._write_from_stream(out_file_path)
         elif self.source is None:
             # Allows to record a File entity whose @id does not exist, see #73
             warnings.warn(f"No source for {self.id}")
+            return None
         else:
-            self._copy_file(self.source, out_file_path)
+            return self._copy_file(self.source, out_file_path)
 
     def _stream_from_stream(self, stream):
         size = 0

@@ -163,8 +163,8 @@ class Entity(MutableMapping):
             pass
         self['datePublished'] = value
 
-    def delete(self):
-        self.crate.delete(self)
+    def delete(self, cleanup=False):
+        self.crate.delete(self, cleanup=cleanup)
 
     def append_to(self, key: str, value, compact=False):
         if key.startswith("@"):
