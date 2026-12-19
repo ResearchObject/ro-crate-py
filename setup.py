@@ -11,6 +11,7 @@
 # Copyright 2025-2026 European Molecular Biology Laboratory (EMBL), Heidelberg, DE
 # Copyright 2026 Spanish National Research Council (CSIC), ES
 # Copyright 2026 Helmholtz-Zentrum Dresden-Rossendorf (HZDR), DE
+# Copyright 2026 Deng Qi
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -65,6 +66,7 @@ setup(
         'Daniel Bauer',
         'Eli Chadwick',
         'Paul De Geest',
+        'Deng Qi',
         'Bert Droesbeke',
         'Ignacio Eguinoa',
         'Alban Gaignard',
