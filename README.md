@@ -331,10 +331,22 @@ Remove or update those references separately. The root data entity and metadata
 file descriptor are required and cannot be deleted.
 
 Call `crate.write()` with an output directory to save the updated metadata.
-Files already in the source or output directory remain on disk. When the crate
-has a directory source, `write()` can copy unlisted source files even to a new
-output directory. Check both the metadata and the written files when preparing
-an export that should omit a payload.
+By default, `delete()` only changes the metadata graph: payloads previously
+written to disk are not touched. Pass `cleanup=True` to also remove the files
+that this crate has written to output directories for the deleted entities:
+
+```python
+crate.delete(entity, cleanup=True)
+```
+
+Only regular files inside output directories previously used by this crate's
+`write()` are removed. Symlinks, paths outside those directories and files this
+crate has not written are left alone.
+
+Entities explicitly removed with `delete()` are not copied back into new
+outputs by the unlisted-file logic of `write()` or `write_zip()`, even when the
+crate has a directory source. Other unlisted files in the source directory are
+still copied as before.
 
 ## Advanced features
 
@@ -674,6 +686,7 @@ Options:
 * Copyright 2025-2026 European Molecular Biology Laboratory (EMBL), Heidelberg, DE
 * Copyright 2026 Spanish National Research Council (CSIC), ES
 * Copyright 2026 Helmholtz-Zentrum Dresden-Rossendorf (HZDR), DE
+* Copyright 2026 Deng Qi
 
 Licensed under the
 Apache License, version 2.0 <https://www.apache.org/licenses/LICENSE-2.0>,
