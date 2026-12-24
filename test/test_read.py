@@ -198,6 +198,44 @@ def test_bad_crate(test_data_dir, tmpdir):
         ROCrate(crate_dir)
 
 
+@pytest.mark.parametrize("version", ["1.1", "1.2", "1.3"])
+@pytest.mark.parametrize("from_file", [False, True])
+@pytest.mark.parametrize("entity_id,link_property", [
+    ("notes.txt", "hasPart"),
+    ("#researcher", "author"),
+])
+def test_missing_entity_type_identifies_entity(tmp_path, version, from_file, entity_id, link_property):
+    # In versions before 1.2, hasPart entries take the data-entity path.
+    # Contextual entities (and untyped entries in newer crates) take a
+    # separate path. Both should report the original identifier.
+    metadata = {
+        "@context": f"https://w3id.org/ro/crate/{version}/context",
+        "@graph": [
+            {
+                "@id": "ro-crate-metadata.json",
+                "@type": "CreativeWork",
+                "conformsTo": {"@id": f"https://w3id.org/ro/crate/{version}"},
+                "about": {"@id": "./"},
+            },
+            {
+                "@id": "./",
+                "@type": "Dataset",
+                "name": "Synthetic research crate",
+                link_property: [{"@id": entity_id}],
+            },
+            {"@id": entity_id, "name": "Untyped entity"},
+        ],
+    }
+    source = metadata
+    if from_file:
+        source = tmp_path / "ro-crate-metadata.json"
+        source.write_text(json.dumps(metadata), encoding="utf-8")
+
+    with pytest.raises(ValueError) as error:
+        ROCrate(source)
+    assert str(error.value) == f"entity {entity_id!r} has no @type"
+
+
 def load_crate_with_subcrates(test_data_dir):
     return ROCrate(test_data_dir / "crate_with_subcrates", load_subcrates=True)
 
