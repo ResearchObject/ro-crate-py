@@ -646,6 +646,42 @@ class ROCrate():
                 f.write(chunk)
         return out_path
 
+    @classmethod
+    def read_for_conversion(cls, source):
+        """Read a local metadata file, directory, or dict without changing graph ordering,
+        unlisted files, hasPart cardinality, typed values or contextual metadata.
+        No remote request or payload discovery occurs; use before snapshot conversion.
+        """
+        from .conversion import read_snapshot
+        return read_snapshot(cls, source)
+
+    def to_detached(self, metadata_uri, *, locations=None):
+        """Create an offline, metadata-only snapshot rooted at the original public metadata URL.
+
+        locations optionally maps existing entity IDs to caller-selected absolute URIs.
+        No entities are published and no local files are transferred.
+        """
+        from .conversion import convert
+        return convert(self, detach=True, metadata_uri=metadata_uri, locations=locations)
+
+    def to_attached(self, *, files=None, directories=None, local_root=False, metadata_uri=None):
+        """Create an attached snapshot, materializing only explicitly accepted local files.
+
+        files maps web File IDs to (local destination path, accepted local source) pairs;
+        directories maps web Dataset IDs to destination directories. Use unencoded paths.
+        By default keep the original root ID. Set local_root=True to use './' instead.
+        metadata_uri resolves residual relative identifiers in the detached input.
+        """
+        from .conversion import convert
+        return convert(self, detach=False, files=files, directories=directories,
+                       local_root=local_root, metadata_uri=metadata_uri)
+
+    def _install_conversion(self, entities):
+        # Graph membership and order already come from the source. add() would
+        # synthesize new root hasPart edges for nested data entities.
+        self.__entity_map = {e.canonical_id(): e for e in entities}
+        self.root_dataset = next(e for e in entities if isinstance(e, RootDataset))
+
     def write_detached(self, metadata_path):
         self.metadata.write_detached(metadata_path)
 
@@ -676,7 +712,8 @@ class ROCrate():
 
                 # add additional unlisted files to stream
                 listed_files = [archived_file for archived_file in archive.namelist()]
-                for root, dirs, files in walk(str(self.source), exclude=self.exclude):
+                for root, dirs, files in (walk(str(self.source), exclude=self.exclude)
+                                          if self.source and not isinstance(self.source, dict) else ()):
                     for name in files:
                         source = Path(root) / name
 
