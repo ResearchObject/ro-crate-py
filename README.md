@@ -145,6 +145,38 @@ crate.write_zip("experiment-root.zip")
 
 To include several source directories, give each dataset a distinct destination. To place files from those directories together at the crate root, add them individually with distinct crate-relative paths.
 
+#### Accessing and modifying the root data entity
+
+The [root data entity](https://www.researchobject.org/ro-crate/specification/1.3/root-data-entity.html) represents the RO-Crate as a whole (with `@id` `"./"` by default) and is available as `crate.root_dataset`. For the most common crate-level metadata properties, `ROCrate` exposes convenience properties that read from and write directly to `crate.root_dataset`:
+
+* `crate.name`
+* `crate.description`
+* `crate.datePublished` (initialized to the crate creation timestamp; accepts a `datetime` or ISO-8601 string and returns a `datetime`)
+* `crate.license`
+* `crate.creator`
+* `crate.keywords`
+* `crate.publisher`
+* `crate.isBasedOn`
+* `crate.image`
+* `crate.creativeWorkStatus`
+* `crate.mainEntity`
+
+```python
+crate.name = "Experimental results"
+crate.description = "Manuscript, tabular data, and diagram from the experiment"
+crate.license = "https://creativecommons.org/licenses/by/4.0/"
+crate.creator = [alice, bob]
+```
+
+Because `crate.root_dataset` is a `Dataset` entity, you can use dictionary-style access or `append_to` on `crate.root_dataset` for any other Schema.org property (such as `author`, `citation`, or `funding`), and inspect its JSON-LD dictionary with `crate.root_dataset.properties()`:
+
+```python
+crate.root_dataset["author"] = [alice, bob]
+crate.root_dataset.append_to("keywords", "ro-crate")
+```
+
+Setting a convenience property on `crate` (for example `crate.name = "..."`) is equivalent to setting the same key on `crate.root_dataset` (`crate.root_dataset["name"] = "..."`).
+
 #### Appending elements to property values
 
 What ro-crate-py entities actually store is their JSON representation:
@@ -529,6 +561,60 @@ with open("patch.json") as f:
     json_data = json.load(f)
 for d in json_data.get("@graph", []):
     crate.add_or_update_jsonld(d)
+```
+
+### Adding workflows and workflow testing metadata
+
+In addition to the `rocrate add workflow` and `rocrate add test-*` CLI subcommands, `ROCrate` provides Python methods to register computational workflows and [workflow testing metadata](https://crs4.github.io/life_monitor/workflow_testing_ro_crate).
+
+#### Adding a workflow with `add_workflow`
+
+`ROCrate.add_workflow` registers a workflow file as a `ComputationalWorkflow` entity (`@type`: `["File", "SoftwareSourceCode", "ComputationalWorkflow"]`) and associates it with a `ComputerLanguage` entity via `programmingLanguage`:
+
+* `source` / `dest_path`: local path or URI of the workflow file and its destination path inside the crate (along with standard file options `fetch_remote`, `validate_url`, `properties`, and `record_size`).
+* `main`: when `True` (default `False`), sets `crate.mainEntity` to the workflow and adds the [Workflow RO-Crate](https://w3id.org/workflowhub/workflow-ro-crate/1.0) profile to `conformsTo`.
+* `lang`: workflow language identifier (default `"cwl"`; built-in names are `"cwl"`, `"galaxy"`, `"knime"`, `"nextflow"`, `"snakemake"`, `"compss"`, and `"autosubmit"`, case-insensitive) or an existing `ComputerLanguage` entity already added to the crate.
+* `lang_version`: optional language version string attached to the built-in `ComputerLanguage` entity.
+* `gen_cwl`: when `True` (default `False`) for a Galaxy workflow (requires `pip install rocrate[ga2cwl]`), generates an abstract CWL `WorkflowDescription` and links it via `subjectOf`.
+* `cls`: entity class to instantiate (default `ComputationalWorkflow`).
+
+#### Adding test suites, instances, and definitions with `add_test_*`
+
+To describe automated workflow tests following the [Workflow Testing RO-Crate](https://crs4.github.io/life_monitor/workflow_testing_ro_crate) profile (automatically adding the profile and extra JSON-LD context to the crate), use:
+
+* `crate.add_test_suite(identifier=None, name=None, main_entity=None, properties=None)`: creates a `TestSuite` entity. If `main_entity` is omitted, it defaults to `crate.mainEntity`; when a main entity is present, the suite is linked from `crate.root_dataset` via `mentions` (otherwise via `about`). Registered suites can be retrieved with `crate.test_suites`.
+* `crate.add_test_instance(suite, url, resource="", service="jenkins", identifier=None, name=None, properties=None)`: creates a `TestInstance` linked to `suite` (a `TestSuite` object or its `@id`). `service` accepts a built-in name (`"jenkins"`, `"travis"`, or `"github"`, case-insensitive) or a `TestService` entity already added to the crate.
+* `crate.add_test_definition(suite, source=None, dest_path=None, fetch_remote=False, validate_url=False, properties=None, engine="planemo", engine_version=None, record_size=False)`: registers a `TestDefinition` file on `suite`. `engine` accepts `"planemo"` or a `SoftwareApplication` entity already added to the crate, with an optional `engine_version` string.
+
+For example, the following creates a Workflow RO-Crate with workflow testing metadata (corresponding to the CLI example below):
+
+```python
+from rocrate.rocrate import ROCrate
+
+crate = ROCrate()
+wf = crate.add_workflow(
+    "test/test-data/ro-crate-galaxy-sortchangecase/sort-and-change-case.ga",
+    dest_path="sort-and-change-case.ga",
+    main=True,
+    lang="galaxy",
+)
+suite = crate.add_test_suite(identifier="#test1", name="test1")
+instance = crate.add_test_instance(
+    suite,
+    "http://example.org/jenkins",
+    resource="job/tests/",
+    service="jenkins",
+    identifier="#test1_1",
+)
+definition = crate.add_test_definition(
+    suite,
+    source="test/test-data/ro-crate-galaxy-sortchangecase/test/test1/sort-and-change-case-test.yml",
+    dest_path="test/test1/sort-and-change-case-test.yml",
+    engine="planemo",
+    engine_version=">=0.70",
+)
+assert crate.mainEntity is wf
+assert suite in crate.test_suites
 ```
 
 ## Command Line Interface
